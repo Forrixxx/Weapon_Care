@@ -12,7 +12,7 @@ Make sure to check the mini mod settings, where you can fully customize your exp
 
 - Loot Spawns & Scaling: Adjust the drop rate for repair kits and the percentage of durability they restore.
 
-Here is a mod showcase video on my YouTube channel: https://www.youtube.com/watch?v=y6gRWyCxFco
+[Here is a mod showcase video on my YouTube channel.](https://www.youtube.com/watch?v=y6gRWyCxFco)
 
 Update 10/26/2026:
 
