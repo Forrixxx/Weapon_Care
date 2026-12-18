@@ -3,10 +3,14 @@ Continuing my series of universal mini mods inspired by the S.T.A.L.K.E.R. franc
 Misfire Formula: (100% — Current Weapon Condition %) x Maximum Misfire Chance.
 
 Make sure to check the mini mod settings, where you can fully customize your experience:
-— HUD Display: Adjust the position of the durability text on your screen or hide it completely;
-— Degradation Rate: Tweak how fast weapons lose durability;
-— Misfire Settings: Set the maximum misfire chance and the minimum durability threshold required for jams to start occurring;
-— Loot Spawns & Scaling: Adjust the drop rate for repair kits and the percentage of durability they restore.
+
+- HUD Display: Adjust the position of the durability text on your screen or hide it completely;
+
+- Degradation Rate: Tweak how fast weapons lose durability;
+
+- Misfire Settings: Set the maximum misfire chance and the minimum durability threshold required for jams to start occurring;
+
+- Loot Spawns & Scaling: Adjust the drop rate for repair kits and the percentage of durability they restore.
 
 Here is a mod showcase video on my YouTube channel: https://www.youtube.com/watch?v=y6gRWyCxFco
 
