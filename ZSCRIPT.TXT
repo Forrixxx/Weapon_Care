@@ -1,0 +1,13 @@
+// ==========================================
+// MADE BY FORRIXXX
+// ==========================================
+
+version "4.10"
+
+#include "SCRIPTS/WeaponDurability.txt"
+#include "SCRIPTS/WeaponKit.txt"
+#include "SCRIPTS/WeaponJamming.txt"
+
+// ==========================================
+// MADE BY FORRIXXX
+// ==========================================

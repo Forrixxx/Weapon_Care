@@ -1,0 +1,317 @@
+// ==========================================
+// MADE BY FORRIXXX
+// ==========================================
+
+class PlayerJamTracker : Inventory
+{
+    bool isJamming; 
+    int jamNotifyTimer; 
+    string jammedWeaponClass;
+    bool oldAttackPressed; 
+    int lastAmmoCount;
+    bool playerChangedWeaponManually; 
+    string storedAmmoClass;
+    int storedAmmoAmount;
+    string storedAmmoClass2;
+    int storedAmmoAmount2;
+    double storedSpent;
+
+    Default
+    {
+        +INVENTORY.UNDROPPABLE;
+        +INVENTORY.UNTOSSABLE;
+        -INVENTORY.INVBAR;
+    }
+}
+
+class WeaponJammingHandler : EventHandler
+{
+    private ui Font jamFont;
+
+    override void WorldTick()
+    {
+        for (int i = 0; i < MAXPLAYERS; i++)
+        {
+            if (!playeringame[i]) continue;
+            let player = players[i].mo;
+            if (!player || player.Health <= 0 || !player.player) continue;
+
+            let jamTracker = PlayerJamTracker(player.FindInventory("PlayerJamTracker"));
+            if (!jamTracker)
+            {
+                jamTracker = PlayerJamTracker(player.GiveInventoryType("PlayerJamTracker"));
+            }
+
+            if (jamTracker.jamNotifyTimer > 0)
+            {
+                jamTracker.jamNotifyTimer--;
+            }
+
+            Weapon currentWeapon = player.player.ReadyWeapon;
+            if (!currentWeapon) continue;
+
+            string currentWeaponName = currentWeapon.GetClassName();
+
+            let durabilityTracker = PlayerDurabilityTracker(player.FindInventory("PlayerDurabilityTracker"));
+
+			if (jamTracker.isJamming)
+			{
+				if (durabilityTracker && jamTracker.jammedWeaponClass == currentWeaponName)
+				{
+					durabilityTracker.SetWeaponSpent(currentWeaponName, jamTracker.storedSpent);
+				}
+
+				if (jamTracker.storedAmmoClass != "")
+				{
+					let pickupAmmoItem = player.FindInventory(jamTracker.storedAmmoClass);
+					if (pickupAmmoItem && pickupAmmoItem.Amount > 0)
+					{
+						jamTracker.storedAmmoAmount += pickupAmmoItem.Amount;
+						player.A_TakeInventory(jamTracker.storedAmmoClass, pickupAmmoItem.Amount);
+					}
+				}
+
+				if (jamTracker.storedAmmoClass2 != "")
+				{
+					let pickupAmmoItem2 = player.FindInventory(jamTracker.storedAmmoClass2);
+					if (pickupAmmoItem2 && pickupAmmoItem2.Amount > 0)
+					{
+						jamTracker.storedAmmoAmount2 += pickupAmmoItem2.Amount;
+						player.A_TakeInventory(jamTracker.storedAmmoClass2, pickupAmmoItem2.Amount);
+					}
+				}
+			}
+
+			if (jamTracker.isJamming && jamTracker.jammedWeaponClass != currentWeaponName)
+			{
+				if (jamTracker.storedAmmoClass != "" && jamTracker.storedAmmoAmount > 0)
+				{
+					player.A_GiveInventory(jamTracker.storedAmmoClass, jamTracker.storedAmmoAmount);
+				}
+				if (jamTracker.storedAmmoClass2 != "" && jamTracker.storedAmmoAmount2 > 0)
+				{
+					player.A_GiveInventory(jamTracker.storedAmmoClass2, jamTracker.storedAmmoAmount2);
+				}
+				jamTracker.isJamming = false;
+				jamTracker.storedAmmoClass = "";
+				jamTracker.storedAmmoAmount = 0;
+				jamTracker.storedAmmoClass2 = "";
+				jamTracker.storedAmmoAmount2 = 0;
+				jamTracker.playerChangedWeaponManually = false;
+			}
+
+            int buttons = player.player.cmd.buttons;
+            bool isAttacking = (buttons & (BT_ATTACK | BT_ALTATTACK));
+            bool justPressedAttack = isAttacking && !jamTracker.oldAttackPressed;
+
+            int currentAmmo = 0;
+            if (currentWeapon.AmmoType1)
+            {
+                let ammoItem = player.FindInventory(currentWeapon.AmmoType1);
+                if (ammoItem) currentAmmo = ammoItem.Amount;
+            }
+
+            bool shotFired = !jamTracker.isJamming && isAttacking && (currentAmmo < jamTracker.lastAmmoCount || justPressedAttack);
+
+            if (!jamTracker.isJamming)
+            {
+                jamTracker.lastAmmoCount = currentAmmo;
+            }
+
+            if (jamTracker.isJamming)
+            {
+                if (player.player.PendingWeapon != WP_NOCHANGE && player.player.PendingWeapon != currentWeapon)
+                {
+                    if (!jamTracker.playerChangedWeaponManually)
+                    {
+                        player.player.PendingWeapon = currentWeapon;
+                    }
+                }
+
+                if (player.player.PendingWeapon != WP_NOCHANGE && player.player.PendingWeapon != currentWeapon)
+                {
+                    let pendingWp = player.player.PendingWeapon;
+                    if (pendingWp && pendingWp.AmmoType1)
+                    {
+                        let pendingAmmo = player.FindInventory(pendingWp.AmmoType1);
+                        if (pendingAmmo && pendingAmmo.Amount > 0)
+                        {
+                            jamTracker.playerChangedWeaponManually = true;
+                            player.player.PendingWeapon = pendingWp;
+                        }
+                    }
+                    else if (pendingWp && !pendingWp.AmmoType1)
+                    {
+                        jamTracker.playerChangedWeaponManually = true;
+                        player.player.PendingWeapon = pendingWp;
+                    }
+                }
+
+                if (isAttacking)
+                {
+                    if (justPressedAttack)
+                    {
+                        player.A_StartSound("weapons/jam", CHAN_WEAPON);
+                    }
+					
+					player.player.cmd.buttons &= ~(BT_ATTACK | BT_ALTATTACK); 
+                    player.player.cmd.buttons |= BT_ZOOM;    
+                    player.player.mo.player.refire = 0;
+                    jamTracker.jamNotifyTimer = 35; 
+                }
+                else
+                {
+                    player.player.cmd.buttons &= ~BT_ZOOM; 
+                }
+                
+				if (buttons & BT_RELOAD)
+				{
+					if (jamTracker.storedAmmoClass != "" && jamTracker.storedAmmoAmount > 0)
+					{
+						player.A_GiveInventory(jamTracker.storedAmmoClass, jamTracker.storedAmmoAmount);
+					}
+					if (jamTracker.storedAmmoClass2 != "" && jamTracker.storedAmmoAmount2 > 0)
+					{
+						player.A_GiveInventory(jamTracker.storedAmmoClass2, jamTracker.storedAmmoAmount2);
+					}
+
+					if (durabilityTracker)
+					{
+						durabilityTracker.SetWeaponSpent(currentWeaponName, jamTracker.storedSpent);
+					}
+
+					jamTracker.isJamming = false;
+					jamTracker.storedAmmoClass = "";
+					jamTracker.storedAmmoAmount = 0;
+					jamTracker.storedAmmoClass2 = "";
+					jamTracker.storedAmmoAmount2 = 0;
+					jamTracker.playerChangedWeaponManually = false;
+					player.player.cmd.buttons &= ~BT_ZOOM;
+					jamTracker.jamNotifyTimer = 0;
+					player.A_StartSound("weapons/ready", CHAN_WEAPON); 
+				}
+
+                jamTracker.oldAttackPressed = isAttacking; 
+                continue;
+            }
+
+            if (shotFired)
+            {
+                double spent = 0;
+                if (durabilityTracker)
+                {
+                    spent = durabilityTracker.GetWeaponSpent(currentWeaponName);
+                }
+
+                int maxAmmoPool1 = 0;
+				let ammoClass1 = (class<Ammo>)(currentWeapon.AmmoType1);
+				if (ammoClass1) maxAmmoPool1 = GetDefaultByType(ammoClass1).MaxAmount;
+
+				int maxAmmoPool2 = 0;
+				let ammoClass2 = (class<Ammo>)(currentWeapon.AmmoType2);
+				if (ammoClass2) maxAmmoPool2 = GetDefaultByType(ammoClass2).MaxAmount;
+
+				int maxAmmoPool = maxAmmoPool1;
+				if (maxAmmoPool2 > maxAmmoPool1)
+				{
+					maxAmmoPool = maxAmmoPool2;
+				}
+
+				if (maxAmmoPool <= 0) maxAmmoPool = 400;
+
+                double durabilityPercent = 100.0 - ((spent / double(maxAmmoPool)) * 100.0);
+                durabilityPercent = Max(0.0, Min(100.0, durabilityPercent));
+
+                double thresholdPercent = 85.0;
+                let cvarThreshold = CVar.GetCVar("wc_max_durability_threshold", players[i]);
+                if (cvarThreshold) thresholdPercent = cvarThreshold.GetFloat();
+
+                if (durabilityPercent >= thresholdPercent)
+                {
+                    jamTracker.oldAttackPressed = isAttacking;
+                    continue;
+                }
+
+                double worstChance = 5;
+				
+                let cvarWorst = CVar.GetCVar("wc_worst_jam_chance", players[i]);
+                if (cvarWorst) worstChance = cvarWorst.GetFloat();
+
+                double jamChance = (100.0 - durabilityPercent) * (worstChance / 100.0);
+
+                if (jamChance > 0 && Random[NewWeaponJam](1, 100) <= jamChance)
+                {
+                    jamTracker.isJamming = true;
+                    jamTracker.jammedWeaponClass = currentWeaponName;
+                    jamTracker.jamNotifyTimer = 55;
+                    jamTracker.storedSpent = spent;
+
+                    if (currentWeapon.AmmoType1)
+                    {
+                        let ammoItem = player.FindInventory(currentWeapon.AmmoType1);
+                        if (ammoItem && ammoItem.Amount > 0)
+                        {
+                            jamTracker.storedAmmoClass = currentWeapon.AmmoType1.GetClassName();
+                            jamTracker.storedAmmoAmount = ammoItem.Amount;
+                            jamTracker.lastAmmoCount = 0; 
+                            player.A_TakeInventory(jamTracker.storedAmmoClass, jamTracker.storedAmmoAmount);
+                        }
+                    }
+					
+					if (currentWeapon.AmmoType2)
+					{
+						let ammoItem2 = player.FindInventory(currentWeapon.AmmoType2);
+						if (ammoItem2 && ammoItem2.Amount > 0)
+						{
+							jamTracker.storedAmmoClass2 = currentWeapon.AmmoType2.GetClassName();
+							jamTracker.storedAmmoAmount2 = ammoItem2.Amount;
+							player.A_TakeInventory(jamTracker.storedAmmoClass2, jamTracker.storedAmmoAmount2);
+						}
+					}
+
+                    player.A_StartSound("weapons/jam", CHAN_WEAPON); 
+                }
+            }
+
+            jamTracker.oldAttackPressed = isAttacking; 
+        }
+    }
+
+    override void RenderOverlay(RenderEvent e)
+    {
+        if (automapactive) return;
+        let player = players[consoleplayer].mo;
+        if (!player || player.Health <= 0 || !player.player) return;
+
+        let jamTracker = PlayerJamTracker(player.FindInventory("PlayerJamTracker"));
+        if (!jamTracker || jamTracker.jamNotifyTimer <= 0 || !jamTracker.isJamming) return;
+
+        if (!jamFont)
+        {
+            jamFont = Font.GetFont('ConFont');
+            if (!jamFont) jamFont = smallfont;
+        }
+
+		int textColor = Font.CR_WHITE;
+        string jamText = "Weapon is jammed! Press RELOAD to fix it.";
+        
+		let cvarScale = CVar.GetCVar("wc_hud_scale", players[consoleplayer]);
+        int textScale = cvarScale ? cvarScale.GetInt() : 2;
+        if (textScale < 1) textScale = 1;
+		
+        int virtualWidth = 320 * textScale;
+        int virtualHeight = 200 * textScale;
+        
+        int textWidth = jamFont.StringWidth(jamText);
+        int textHeight = jamFont.GetHeight();
+		
+        int textX = (virtualWidth - textWidth) / 2;
+        int textY = (virtualHeight - textHeight) / 2 + (15 * textScale); 
+        
+		Screen.DrawText(jamFont, textColor, textX, textY, jamText, DTA_KeepRatio, true, DTA_VirtualWidth, virtualWidth, DTA_VirtualHeight, virtualHeight);
+    }
+}
+
+// ==========================================
+// MADE BY FORRIXXX
+// ==========================================

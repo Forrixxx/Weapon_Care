@@ -1,0 +1,25 @@
+// ==========================================
+// MADE BY FORRIXXX
+// ==========================================
+
+user int wc_hud_scale = 4;
+
+user int wc_hud_x = 5;
+user int wc_hud_y = 5; 
+
+user float wc_durability_mult = 0.2;
+user float wc_worst_jam_chance = 5;
+user float wc_max_durability_threshold = 85;
+
+user int wc_spawn_chance_lvl1 = 30;
+user float wc_restore_percent_lvl1 = 5; 
+
+user int wc_spawn_chance_lvl2 = 15;
+user float wc_restore_percent_lvl2 = 15; 
+
+user int wc_spawn_chance_lvl3 = 5;
+user float wc_restore_percent_lvl3 = 30; 
+
+// ==========================================
+// MADE BY FORRIXXX
+// ==========================================

@@ -1,0 +1,144 @@
+// ==========================================
+// MADE BY FORRIXXX
+// ==========================================
+
+class BaseWeaponKit : Inventory
+{
+	string cvarRestoreName;
+	
+    Default
+    {
+        Height 20;
+        Radius 10;
+        Inventory.MaxAmount 99;
+        Inventory.InterHubAmount 99;
+        +INVENTORY.INVBAR;
+    }
+
+    override bool Use(bool signup)
+    {
+        if (!Owner || !Owner.player) return false;
+
+        Weapon currentWeapon = Owner.player.ReadyWeapon;
+        if (!currentWeapon) return false;
+        if (!currentWeapon.AmmoType1) return false;
+
+        let tracker = PlayerDurabilityTracker(Owner.FindInventory("PlayerDurabilityTracker"));
+        if (!tracker)
+        {
+            tracker = PlayerDurabilityTracker(Owner.GiveInventoryType("PlayerDurabilityTracker"));
+        }
+
+        if (tracker)
+        {
+            string wpName = currentWeapon.GetClassName();
+            double currentSpent = tracker.GetWeaponSpent(wpName);
+
+            if (currentSpent > 0)
+            {
+                int maxAmmoPool1 = 0;
+                let ammoClass1 = (class<Ammo>)(currentWeapon.AmmoType1);
+                if (ammoClass1) maxAmmoPool1 = GetDefaultByType(ammoClass1).MaxAmount;
+
+                int maxAmmoPool2 = 0;
+                let ammoClass2 = (class<Ammo>)(currentWeapon.AmmoType2);
+                if (ammoClass2) maxAmmoPool2 = GetDefaultByType(ammoClass2).MaxAmount;
+
+                int maxAmmoPool = maxAmmoPool1;
+                if (maxAmmoPool2 > maxAmmoPool1)
+                {
+                    maxAmmoPool = maxAmmoPool2;
+                }
+
+                if (maxAmmoPool <= 0) maxAmmoPool = 400;
+
+				double restoreMult = 20;
+                let cvarRestore = CVar.GetCVar(cvarRestoreName, Owner.player);
+                if (cvarRestore) restoreMult = cvarRestore.GetFloat();
+
+                double restoreAmount = maxAmmoPool * (restoreMult / 100); 
+                double newSpent = Max(0, currentSpent - restoreAmount);
+                
+                tracker.SetWeaponSpent(wpName, newSpent);
+                Owner.A_StartSound("misc/p_pkup", CHAN_ITEM); 
+                return true;
+            }
+            else
+            {
+                EventHandler.SendNetworkEvent("WD_WeaponPerfect", Owner.PlayerNumber());
+                return false;
+            }
+        }
+        return false;
+    }
+}
+
+class WeaponKitLvl1 : BaseWeaponKit
+{
+    Default
+    {
+        Inventory.Icon "WKT1A0";
+        Inventory.PickupMessage "Picked up a Light Weapon Kit.";
+    }
+
+    override void BeginPlay()
+    {
+        Super.BeginPlay();
+        cvarRestoreName = "wc_restore_percent_lvl1";
+    }
+
+    States
+    {
+    Spawn:
+        WKT1 A -1;
+        Stop;
+    }
+}
+
+class WeaponKitLvl2 : BaseWeaponKit
+{
+    Default
+    {
+        Inventory.Icon "WKT2A0"; 
+        Inventory.PickupMessage "Picked up a Medium Weapon Kit.";
+    }
+
+    override void BeginPlay()
+    {
+        Super.BeginPlay();
+        cvarRestoreName = "wc_restore_percent_lvl2";
+    }
+
+    States
+    {
+    Spawn:
+        WKT2 A -1; 
+        Stop;
+    }
+}
+
+class WeaponKitLvl3 : BaseWeaponKit
+{
+    Default
+    {
+        Inventory.Icon "WKT3A0";
+        Inventory.PickupMessage "Picked up a Heavy Weapon Kit.";
+    }
+
+    override void BeginPlay()
+    {
+        Super.BeginPlay();
+        cvarRestoreName = "wc_restore_percent_lvl3";
+    }
+
+    States
+    {
+    Spawn:
+        WKT3 A -1; 
+        Stop;
+    }
+}
+
+// ==========================================
+// MADE BY FORRIXXX
+// ==========================================

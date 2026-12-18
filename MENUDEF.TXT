@@ -1,0 +1,47 @@
+// ==========================================
+// MADE BY FORRIXXX
+// ==========================================
+
+OptionMenu "WeaponCareOptionsMenu"
+{
+    Title "Weapon Care Options"
+    
+    StaticText "HUD Settings"
+	Slider "Text Scale: ", "wc_hud_scale", 1, 8, 1, 0
+    Slider "Text X Position: ", "wc_hud_x", -2000, 2000, 5, 0
+    Slider "Text Y Position: ", "wc_hud_y", -2000, 2000, 5, 0
+	
+	StaticText ""
+	
+    StaticText "Gameplay Settings"
+    Slider "Durability Loss Multiplier: ", "wc_durability_mult", 0.1, 2.0, 0.1, 1
+	Slider "Maximum Misfire Probability (%): ", "wc_worst_jam_chance", 0.0, 30.0, 0.1, 1
+	Slider "Weapon Jam Threshold (%): ", "wc_max_durability_threshold", 0, 100, 5, 0
+	
+	Slider "Weapon Kit Spawn Chance (%): ", "wc_spawn_chance", 0, 100, 10, 0
+    Slider "Weapon Kit Repair Amount (%): ", "wc_restore_percent", 0, 100, 10, 0
+	
+	StaticText ""
+    StaticText "Weapon Kit (Light)"
+    Slider "Spawn Chance (%): ", "wc_spawn_chance_lvl1", 0, 100, 5, 0
+    Slider "Repair Amount (%): ", "wc_restore_percent_lvl1", 0, 100, 5, 0
+
+    StaticText ""
+    StaticText "Weapon Kit (Medium)"
+    Slider "Spawn Chance (%): ", "wc_spawn_chance_lvl2", 0, 100, 5, 0
+    Slider "Repair Amount (%): ", "wc_restore_percent_lvl2", 0, 100, 5, 0
+
+    StaticText ""
+    StaticText "Weapon Kit (Heavy)"
+    Slider "Spawn Chance (%): ", "wc_spawn_chance_lvl3", 0, 100, 5, 0
+    Slider "Repair Amount (%): ", "wc_restore_percent_lvl3", 0, 100, 5, 0
+}
+
+AddOptionMenu "OptionsMenu"
+{
+    Submenu "Weapon Care by Forrixxx", "WeaponCareOptionsMenu"
+}
+
+// ==========================================
+// MADE BY FORRIXXX
+// ==========================================

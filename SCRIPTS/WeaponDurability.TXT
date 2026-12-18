@@ -1,0 +1,278 @@
+// ==========================================
+// MADE BY FORRIXXX
+// ==========================================
+
+class WeaponDurabilityEntry
+{
+    string weaponName;
+    double spent;
+}
+
+class PlayerDurabilityTracker : Inventory
+{
+    Array<WeaponDurabilityEntry> spentShots;
+
+    Default
+    {
+        +INVENTORY.UNDROPPABLE;
+        +INVENTORY.UNTOSSABLE;
+        -INVENTORY.INVBAR;
+    }
+
+    clearscope double GetWeaponSpent(string wpName)
+    {
+        for (int i = 0; i < spentShots.Size(); i++)
+        {
+            if (spentShots[i] && spentShots[i].weaponName == wpName)
+            {
+                return spentShots[i].spent;
+            }
+        }
+        return 0; 
+    }
+
+    void SetWeaponSpent(string wpName, double amount)
+    {
+        for (int i = 0; i < spentShots.Size(); i++)
+        {
+            if (spentShots[i] && spentShots[i].weaponName == wpName)
+            {
+                spentShots[i].spent = amount;
+                return;
+            }
+        }
+        
+        let newEntry = new("WeaponDurabilityEntry");
+        newEntry.weaponName = wpName;
+        newEntry.spent = amount;
+        spentShots.Push(newEntry);
+    }
+}
+
+class WeaponDurabilityHandler : EventHandler
+{
+    private ui HUDFont drawFont;
+    
+    private int oldAmmo[MAXPLAYERS];
+    private string oldWeaponClass[MAXPLAYERS];
+    private int perfectCondTimer;
+
+	override void WorldThingSpawned(WorldEvent e)
+    {
+        if (!e.Thing || !(e.Thing is "Ammo")) return;
+		
+		int roll = random(1, 100);
+
+        int chanceLvl3 = 5;
+        let cvarSpawn3 = CVar.GetCVar("wc_spawn_chance_lvl3", players[consoleplayer]);
+        if (cvarSpawn3) chanceLvl3 = cvarSpawn3.GetInt();
+        if (roll <= chanceLvl3)
+        {
+            Actor.Spawn("WeaponKitLvl3", e.Thing.Pos);
+            return;
+        }
+
+        int chanceLvl2 = 15;
+        let cvarSpawn2 = CVar.GetCVar("wc_spawn_chance_lvl2", players[consoleplayer]);
+        if (cvarSpawn2) chanceLvl2 = cvarSpawn2.GetInt();
+        if (roll <= chanceLvl2)
+        {
+            Actor.Spawn("WeaponKitLvl2", e.Thing.Pos);
+            return;
+        }
+
+        int chanceLvl1 = 30;
+        let cvarSpawn1 = CVar.GetCVar("wc_spawn_chance_lvl1", players[consoleplayer]);
+        if (cvarSpawn1) chanceLvl1 = cvarSpawn1.GetInt();
+        if (roll <= chanceLvl1)
+        {
+            Actor.Spawn("WeaponKitLvl1", e.Thing.Pos);
+            return;
+        }
+    }
+
+    override void NetworkProcess(ConsoleEvent e)
+    {
+        if (e.Name == "WD_WeaponPerfect" && e.Player == consoleplayer)
+        {
+            perfectCondTimer = 70; 
+        }
+    }
+
+    override void WorldTick()
+    {
+        if (perfectCondTimer > 0)
+        {
+            perfectCondTimer--;
+        }
+
+        for (int i = 0; i < MAXPLAYERS; i++)
+        {
+            if (!playeringame[i]) continue;
+            let player = players[i].mo;
+            if (!player || player.Health <= 0 || !player.player) continue;
+
+            Weapon currentWeapon = player.player.ReadyWeapon;
+            if (!currentWeapon) continue;
+            if (!currentWeapon.AmmoType1) continue;
+
+            string currentWeaponName = currentWeapon.GetClassName();
+            
+            int currentAmmo = 0;
+            let ammoItem = player.FindInventory(currentWeapon.AmmoType1);
+            if (ammoItem) currentAmmo = ammoItem.Amount;
+
+            int currentAmmo1 = 0;
+            if (currentWeapon.AmmoType1)
+            {
+                let ammoItem1 = player.FindInventory(currentWeapon.AmmoType1);
+                if (ammoItem1) currentAmmo1 = ammoItem1.Amount;
+            }
+
+            int currentAmmo2 = 0;
+            if (currentWeapon.AmmoType2)
+            {
+                let ammoItem2 = player.FindInventory(currentWeapon.AmmoType2);
+                if (ammoItem2) currentAmmo2 = ammoItem2.Amount;
+            }
+
+            int ammoUsed = 0;
+
+            if (currentWeaponName != oldWeaponClass[i])
+            {
+                oldWeaponClass[i] = currentWeaponName;
+                oldAmmo[i] = currentAmmo1 + currentAmmo2;
+                
+                let tracker = PlayerDurabilityTracker(player.FindInventory("PlayerDurabilityTracker"));
+                if (tracker && tracker.GetWeaponSpent(currentWeaponName) == 0)
+                {
+                    tracker.SetWeaponSpent(currentWeaponName, 0);
+                }
+                continue;
+            }
+
+            int totalCurrentAmmo = currentAmmo1 + currentAmmo2;
+            if (totalCurrentAmmo < oldAmmo[i])
+            {
+                ammoUsed = oldAmmo[i] - totalCurrentAmmo;
+            }
+
+            oldAmmo[i] = totalCurrentAmmo;
+
+            if (ammoUsed > 0)
+            {
+                let tracker = PlayerDurabilityTracker(player.FindInventory("PlayerDurabilityTracker"));
+                if (!tracker)
+                {
+                    tracker = PlayerDurabilityTracker(player.GiveInventoryType("PlayerDurabilityTracker"));
+                }
+                
+                if (tracker)
+                {
+					int maxAmmoPool1 = 0;
+					let ammoClass1 = (class<Ammo>)(currentWeapon.AmmoType1);
+					if (ammoClass1) maxAmmoPool1 = GetDefaultByType(ammoClass1).MaxAmount;
+
+					int maxAmmoPool2 = 0;
+					let ammoClass2 = (class<Ammo>)(currentWeapon.AmmoType2);
+					if (ammoClass2) maxAmmoPool2 = GetDefaultByType(ammoClass2).MaxAmount;
+
+					int maxAmmoPool = maxAmmoPool1;
+					if (maxAmmoPool2 > maxAmmoPool1)
+					{
+						maxAmmoPool = maxAmmoPool2;
+					}
+
+					if (maxAmmoPool <= 0) maxAmmoPool = 400;
+
+					double currentSpent = tracker.GetWeaponSpent(currentWeaponName);
+					
+                    double lossMult = 1.0;
+                    let cvarMult = CVar.GetCVar("wc_durability_mult", players[i]);
+                    if (cvarMult) lossMult = cvarMult.GetFloat();
+                    double calculatedLoss = (double(ammoUsed) * 0.5) * lossMult;
+                    double newSpent = Min(double(maxAmmoPool), currentSpent + calculatedLoss);
+                    tracker.SetWeaponSpent(currentWeaponName, newSpent);
+                }
+            }
+        }
+    }
+
+    override void RenderOverlay(RenderEvent e)
+    {
+        if (automapactive) return;
+        let player = players[consoleplayer].mo;
+        if (!player || player.Health <= 0 || !player.player) return;
+
+        Weapon currentWeapon = player.player.ReadyWeapon;
+        if (!currentWeapon) return;
+        if (!currentWeapon.AmmoType1) return;
+
+        string currentWeaponName = currentWeapon.GetClassName();
+        
+        double spent = 0;
+        let tracker = PlayerDurabilityTracker(player.FindInventory("PlayerDurabilityTracker"));
+        if (tracker)
+        {
+            spent = tracker.GetWeaponSpent(currentWeaponName);
+        }
+
+		int maxAmmoPool1 = 0;
+		let ammoClass1 = (class<Ammo>)(currentWeapon.AmmoType1);
+		if (ammoClass1) maxAmmoPool1 = GetDefaultByType(ammoClass1).MaxAmount;
+
+		int maxAmmoPool2 = 0;
+		let ammoClass2 = (class<Ammo>)(currentWeapon.AmmoType2);
+		if (ammoClass2) maxAmmoPool2 = GetDefaultByType(ammoClass2).MaxAmount;
+
+		int maxAmmoPool = maxAmmoPool1;
+		if (maxAmmoPool2 > maxAmmoPool1)
+		{
+			maxAmmoPool = maxAmmoPool2;
+		}
+
+		if (maxAmmoPool <= 0) maxAmmoPool = 400;
+
+		double durabilityPercent = 100.0 - ((spent / double(maxAmmoPool)) * 100.0);
+		
+        durabilityPercent = Max(0.0, Min(100.0, durabilityPercent));
+
+        if (!drawFont)
+        {
+            Font consoleFont = Font.GetFont('ConFont');
+            drawFont = HUDFont.Create(consoleFont ? consoleFont : smallfont);
+        }
+
+        int textColor = Font.CR_WHITE;
+        string durabilityText = String.Format("Weapon condition: %d%%", int(durabilityPercent));
+        
+        let cvarX = CVar.GetCVar("wc_hud_x", players[consoleplayer]);
+        let cvarY = CVar.GetCVar("wc_hud_y", players[consoleplayer]);
+		
+		let cvarScale = CVar.GetCVar("wc_hud_scale", players[consoleplayer]);
+        int textScale = cvarScale ? cvarScale.GetInt() : 2;
+		
+        int posX = cvarX ? cvarX.GetInt() : 5;
+        int posY = cvarY ? cvarY.GetInt() : 5;
+		
+		int virtualWidth = 320 * textScale;
+        int virtualHeight = 200 * textScale;
+        
+		screen.DrawText(drawFont.mFont, textColor, posX, posY, durabilityText, DTA_KeepRatio, true, DTA_VirtualWidth, virtualWidth, DTA_VirtualHeight, virtualHeight);
+        
+        if (perfectCondTimer > 0)
+        {
+            int fontHeight = drawFont.mFont.GetHeight();
+            int notificationY = posY + fontHeight + 5;
+
+            int notifyColor = Font.CR_WHITE; 
+            string perfectText = "This weapon is in perfect condition!";
+
+			screen.DrawText(drawFont.mFont, textColor, posX, notificationY, perfectText, DTA_KeepRatio, true, DTA_VirtualWidth, virtualWidth, DTA_VirtualHeight, virtualHeight);
+        }
+    }
+}
+
+// ==========================================
+// MADE BY FORRIXXX
+// ==========================================
